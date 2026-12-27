@@ -5,6 +5,8 @@ import threading
 import os
 import sys
 
+from adb_file_manager import DualFileManagerWindow
+
 # Windows-specific flag to prevent the console window from popping up
 CREATE_NO_WINDOW = 0x08000000
 
@@ -95,6 +97,8 @@ class ADBDesktopApp:
         self.device_codename = "android"  
         self.android_cwd = "/" # Tracking Android directory in real-time
         self.active_processes = []
+        self.adb_serial = "" # Serial of the currently connected ADB device
+        self.file_manager = None # Dual-pane file explorer window (lazy)
         
         # Point to the directory where this script/.exe is located
         if getattr(sys, 'frozen', False):
@@ -197,6 +201,9 @@ class ADBDesktopApp:
         add_menu_btn("Check Devices", lambda: self.run_command_async("adb devices"), "📱")
         add_menu_btn("ADB Shell", self.enter_shell_mode, "🐚")
         add_menu_btn("Clear Terminal", self.clear_terminal, "🧹")
+
+        add_header("FILE MANAGER")
+        add_menu_btn("Explorador PC ⇄ Android", self.open_file_manager, "📂")
 
         # Scrcpy Options
         add_header("SCRCPY (MIRRORING)")
@@ -476,6 +483,8 @@ class ADBDesktopApp:
             self.lbl_status.config(text="Disconnected", fg=self.colors["text_muted"])
             self.lbl_device_id.config(text="")
             self.device_codename = "android"
+            self.adb_serial = ""
+            self._notify_file_manager(False, "")
             if self.in_adb_shell:
                 self.append_terminal("\n[!] Device disconnected. Auto-exiting shell.\n", "err")
                 self.exit_shell_mode()
@@ -483,12 +492,41 @@ class ADBDesktopApp:
             self.lbl_status_dot.config(fg=self.colors["term_green"])
             self.lbl_status.config(text="Connected (ADB)", fg=self.colors["text_light"])
             self.lbl_device_id.config(text=f"ID: {dev_id}")
+            self.adb_serial = dev_id
+            self._notify_file_manager(True, dev_id)
             if self.device_codename == "android":
                 threading.Thread(target=self._fetch_codename_async, args=(dev_id,), daemon=True).start()
         elif mode == "fastboot":
             self.lbl_status_dot.config(fg=self.colors["term_blue"])
             self.lbl_status.config(text="Fastboot Mode", fg=self.colors["text_light"])
             self.lbl_device_id.config(text=f"ID: {dev_id}")
+            self.adb_serial = ""
+            self._notify_file_manager(False, "")
+
+    # --- DUAL-PANE FILE MANAGER ---
+    def open_file_manager(self):
+        """Open (or focus) the dual-pane PC <-> Android file explorer window."""
+        fm = self.file_manager
+        if fm is not None:
+            try:
+                if fm.win.winfo_exists():
+                    fm.win.deiconify()
+                    fm.win.lift()
+                    fm.win.focus_force()
+                    return
+            except Exception:
+                pass
+        self.file_manager = DualFileManagerWindow(self)
+
+    def _notify_file_manager(self, connected, serial=""):
+        fm = getattr(self, "file_manager", None)
+        if fm is None:
+            return
+        try:
+            if fm.win.winfo_exists():
+                fm.on_device_changed(connected, serial)
+        except Exception:
+            pass
 
     # --- LOGIC FUNCTIONS ---
     def append_terminal(self, text, tag="out"):
@@ -741,6 +779,8 @@ class ADBDesktopApp:
                 self.lbl_status_dot.config(fg="gray")
                 self.lbl_status.config(text="Disconnected", fg=self.colors["text_muted"])
                 self.lbl_device_id.config(text="")
+            self.adb_serial = ""
+            self._notify_file_manager(False, "")
         else:
             for line in lines[1:]:
                 if 'device' in line and not 'devices' in line:
@@ -751,12 +791,16 @@ class ADBDesktopApp:
                 self.lbl_status_dot.config(fg=self.colors["term_green"])
                 self.lbl_status.config(text="Connected (ADB)", fg=self.colors["text_light"])
                 self.lbl_device_id.config(text=f"ID: {devices[0]}")
+                self.adb_serial = devices[0]
+                self._notify_file_manager(True, devices[0])
                 threading.Thread(target=self._fetch_codename_async, args=(devices[0],), daemon=True).start()
             else:
                 self.lbl_status_dot.config(fg="gray")
                 self.lbl_status.config(text="Disconnected", fg=self.colors["text_muted"])
                 self.lbl_device_id.config(text="")
                 self.device_codename = "android" 
+                self.adb_serial = ""
+                self._notify_file_manager(False, "")
                 if self.in_adb_shell:
                     self.exit_shell_mode()
                     self.append_terminal("[!] Device disconnected. Automatically exited shell mode.\n", "err")

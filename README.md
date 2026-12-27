@@ -31,6 +31,13 @@
 *   **ADB Push:** Easily select local files on your PC via a native file picker and send them directly to any path on your Android device (e.g., `/sdcard/Download/`).
 *   **ADB Pull:** Quickly fetch files from your Android device. Files are automatically saved to your PC's native Downloads folder for maximum convenience.
 
+### Dual-Pane File Explorer (PC ⇄ Android)
+*   **Two Side-by-Side Panes:** Browse your PC on the left and the connected Android device on the right, just like a classic file explorer.
+*   **Copy & Move Between Systems:** Select files or folders and copy/move them in either direction (`adb push` / `adb pull`), with overwrite confirmation and background progress.
+*   **Same-System Operations:** Copy, cut, paste, rename-free duplicate and move items within the PC or within Android, create new folders and delete items permanently.
+*   **Navigation:** Editable path bar, history-free go-up/home buttons, drive selector on PC, double-click to open folders, hidden-files toggle, sortable columns and right-click context menu (Ctrl+C / Ctrl+X / Ctrl+V, Del, F5).
+*   **Safe by Design:** Protected against deleting root/system locations, cancellable transfers, and automatic refresh when the device connects or disconnects.
+
 ### Advanced Scrcpy Integration
 *   **Seamless Switching:** Automatically terminates previous Scrcpy instances before launching a new one to prevent window clutter.
 *   **Multiple Modes:** Support for Audio+Video, No Audio, Audio Only, and Screen Off (Battery Saver) modes.
@@ -63,20 +70,44 @@ If you want to run the source code directly, follow these steps:
 
 ## Building the Executable (.exe)
 
-To generate a standalone `.exe` portable file using `PyInstaller`, run the following commands in your terminal:
+The easiest way is to run **`build.cmd`** from the project folder. It creates the `.venv` virtual environment if it does not exist (using `python` on PATH), installs `requirements.txt` with `pip` if PyInstaller is missing, and builds the standalone executable.
+
+```bat
+build.cmd
+```
+
+To remove all generated files (`.venv`, `build`, `dist`, `*.spec`, `__pycache__`, `*.pyc`/`*.pyo`), use **`clean.cmd`**:
+
+```bat
+clean.cmd
+```
+
+Both scripts accept `--no-pause` to avoid the final "Press any key" prompt (useful for CI/scripts):
+
+```bat
+build.cmd --no-pause
+clean.cmd --no-pause
+```
+
+### Manual build
 
 1.  **Clone the Repository:**
     ```bash
     git clone https://github.com/Elvandito/ADB-Tools.git
     cd ADB-Tools
     ```
-2.  **Install PyInstaller:**
+2.  **(Optional) Create a virtual environment:**
     ```bash
-    pip install pyinstaller
+    python -m venv .venv
+    .venv\Scripts\activate
     ```
-3.  **Build the application:**
+3.  **Install build dependencies:**
     ```bash
-    python -m PyInstaller --noconsole --onefile --icon=app_icon.ico --add-data "app_icon.ico;." --name="ADB_Tools" adbtools.py
+    pip install -r requirements.txt
+    ```
+4.  **Build the application:**
+    ```bash
+    python -m PyInstaller --noconfirm --clean --noconsole --onefile --icon=app_icon.ico --add-data "app_icon.ico;." --name="ADB_Tools" adbtools.py
     ```
 
 *Once completed, your compiled `ADB_Tools.exe` file will be waiting inside the `dist/` folder!*

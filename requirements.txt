@@ -1,0 +1,5 @@
+# Runtime dependencies: none (ADB Tools only uses the Python standard library:
+# tkinter, subprocess, threading, shutil, ...)
+#
+# Build dependency (used by build.cmd to create the standalone .exe):
+pyinstaller>=6.0
